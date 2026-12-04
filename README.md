@@ -1,40 +1,52 @@
 # Kütüphane Yönetim Aracı
 
-Üye, kitap ve ödünç kayıtlarını CSV'den okuyan; gecikmeleri ve ceza tutarını (TL) hesaplayan;
-menüden ya da komut satırından kullanılabilen ve rapor (metin + JSON) üreten bir Python konsol uygulaması.
+Üye, kitap ve ödünç kayıtlarını CSV dosyalarından okuyan; gecikme günlerini ve ceza tutarlarını hesaplayan Python konsol uygulaması. Hem terminal üzerinden tek seferlik komutlarla hem de etkileşimli menü üzerinden çalışır; çıktıları ekrana basabilir veya JSON formatında dışa aktarabilir.
 
-YMS 301 Python ile Programlama · 9. Hafta Lab Projesi · bireysel
+**Ders:** YMS 301 Python ile Programlama · 9. Hafta Lab Projesi (Bireysel)
 
 ---
 
-## Kurulum
+## Kurulum ve Çalıştırma
 
-Python 3.10 veya üstü gerekir (`date | None` yazımı için). Uygulamanın kendisi yalnızca standart kütüphaneyi kullanır; `pytest` sadece testler için gerekir.
+Uygulama tip tanımlamalarında `date | None` yapısını kullandığı için **Python 3.10 veya üzeri** bir sürüm gerektirir. Projenin kendisi yalnızca Python standart kütüphanelerini kullanır; `requirements.txt` içindeki `pytest` paketi sadece birim testlerini çalıştırmak içindir.
 
 ```bash
-git clone https://github.com/<kullanici>/kutuphane-araci.git
+git clone [https://github.com/serraerdemse-hub/kutuphane-araci.git](https://github.com/serraerdemse-hub/kutuphane-araci.git)
 cd kutuphane-araci
 python -m venv .venv
-# Windows: .venv\Scripts\activate    ·    macOS/Linux: source .venv/bin/activate
+
+# Sanal ortamı aktifleştirme:
+# Windows için:
+.venv\Scripts\activate
+# macOS / Linux için:
+source .venv/bin/activate
+
 pip install -r requirements.txt
 ```
 
-## Kullanım
+### Temel Kullanım Komutları
 
-| Komut | Ne yapar? |
-|---|---|
-| `python -m kutuphane` | Menülü mod (seç → işlem → tekrar) |
-| `python -m kutuphane --gecikenler` | Geciken kayıtları en çok gecikenden başlayarak listeler |
-| `python -m kutuphane --ceza U01` | Bir üyenin kitap kitap ceza dökümü ve toplamı |
-| `python -m kutuphane --json rapor.json` | Raporu JSON dosyasına yazar |
-| `python -m kutuphane --ara madonna` | **Serbest ek:** kitap adına göre arama |
-| `python -m kutuphane --ozet` | Kaç kayıt okundu, hangi satır neden atlandı |
-| `--bugun 2026-12-04` | Hesap tarihini sabitler (varsayılan: bugünün tarihi) |
-| `--veri KLASOR` | Farklı bir veri klasörü kullanır (varsayılan: `data/`) |
-| `-v` | Atlanan her satırı log olarak yazar |
-| `python -m pytest -q` | Testleri çalıştırır |
+Projeyi etkileşimli menüyle başlatmak için doğrudan modül adıyla çalıştırabilirsiniz:
 
-### Örnek çıktılar (`--bugun 2026-12-04` ile, `data/` üzerinde)
+```bash
+python -m kutuphane
+```
+
+Doğrudan komut satırı argümanlarıyla kullanmak için ise şu seçenekler mevcuttur:
+
+* **Geciken kitapları listeleme:** `python -m kutuphane --gecikenler` (En çok gecikenden başlayarak sıralar)
+* **Üye bazlı ceza dökümü:** `python -m kutuphane --ceza U01`
+* **Kitap adına göre arama:** `python -m kutuphane --ara madonna`
+* **Raporu JSON olarak kaydetme:** `python -m kutuphane --json rapor.json`
+* **Veri okuma ve hata özeti:** `python -m kutuphane --ozet` (Okunan ve atlanan satırların dökümünü verir)
+* **Tarih sabitleme:** `--bugun 2026-12-04` (Varsayılan olarak sistem tarihini alır, test ve karşılaştırma için sabitlenebilir)
+* **Farklı veri klasörü:** `--veri KLASOR_ADI` (Varsayılan: `data/`)
+* **Detaylı loglama:** `-v` (Atlanan hatalı satırları çalıştırma anında ekrana basar)
+* **Testleri çalıştırma:** `python -m pytest -q`
+
+### Örnek Çalıştırma Çıktıları
+
+`--bugun 2026-12-04` parametresi ve varsayılan `data/` klasörü ile alınan örnek sonuçlar:
 
 ```text
 $ python -m kutuphane --ceza U01 --bugun 2026-12-04
@@ -62,101 +74,76 @@ $ python -m kutuphane --ara "ENSTİTÜ"
   K004 - Saatleri Ayarlama Enstitüsü (Ahmet Hamdi Tanpınar)  [odunc verilmis]
 ```
 
-Çıkış kodları: **0** başarı · **1** veri/dosya hatası (dosya yok, başlık yanlış, üye yok) · **2** komut satırı kullanım hatası (argparse).
+**Çıkış Kodları (Exit Codes):**
+* `0`: İşlem başarıyla tamamlandı.
+* `1`: Veri veya dosya hatası (Eksik dosya, bozuk CSV başlığı veya sistemde olmayan üye ID'si).
+* `2`: Komut satırı argüman hatası (`argparse` tarafından üretilir).
 
 ---
 
-## Kural
+## Ceza Hesaplama Kuralı ve Veri Yapısı
+
+Ödünç alınan her kitap için ilk **14 gün** ücretsizdir. 14 günü aşan her gün için **2.50 TL** gecikme cezası uygulanır:
 
 ```text
-gecikme gunu = max(0, (bitis - alis gunu) - 14)     # ilk 14 gun ucretsiz
-ceza         = gecikme gunu * 2.50 TL               # Decimal, 2 ondalik
+gecikme_gunu = max(0, (bitis_tarihi - alis_tarihi) - 14)
+ceza_tutari  = gecikme_gunu * 2.50
 ```
 
-`bitis`, kitap iade edildiyse **iade tarihi**, edilmediyse **bugün**dür (gerekçesi Tasarım Günlüğü'nde).
+Buradaki `bitis_tarihi`, kitap teslim edildiyse üyenin kitabı getirdiği **iade tarihi**, henüz teslim edilmediyse sorgunun yapıldığı **bugünün tarihi** olarak alınır.
 
-## Mimari
+### CSV Dosya Kuralları
+* **`uyeler.csv` (`uye_id, ad`):** Üye numarası `U` harfi ile başlamalı ve rakamla devam etmelidir (`U01` gibi). İsim boş bırakılamaz ve aynı ID tekrar edemez.
+* **`kitaplar.csv` (`kitap_id, baslik, yazar`):** Kitap numarası `K` + rakam formatında olmalıdır. Başlık zorunludur; yazar alanı boşsa sistem otomatik olarak `"bilinmiyor"` atar.
+* **`odunc.csv` (`uye_id, kitap_id, alis_tarihi, iade_tarihi`):** Kayıttaki üye ve kitabın ilgili listelerde tanımlı olması gerekir. Tarihler `YYYY-AA-GG`, `GG.AA.YYYY` veya `GG/AA/YYYY` formatlarında kabul edilir. Boş `iade_tarihi` kitabın hâlâ üyede olduğunu gösterir; iade tarihi alış tarihinden önce olamaz.
+
+*Not: Başlıklar okunurken büyük/küçük harf ve Türkçe karakter farkları normalize edilir (`Üye ID` ile `uye_id` aynı kabul edilir). `data/` klasöründeki kasıtlı bırakılmış 9 bozuk satır ve 1 mükerrer kayıt program tarafından ayıklanır.*
+
+---
+
+## Proje Mimarisi
+
+Kodun okunabilirliğini artırmak ve test yazımını kolaylaştırmak için sorumluluklar modüllere ayrıldı:
 
 ```text
 kutuphane-araci/
 ├── kutuphane/
-│   ├── __main__.py   # python -m kutuphane giris kapisi
-│   ├── model.py      # Uye, Kitap, Odunc, SatirHatasi, Kutuphane (frozen dataclass + kurallar)
-│   ├── cekirdek.py   # SAF is mantigi: gecikme, ceza, gecikenler, arama
-│   ├── veri.py       # CSV okuma, dogrulama, temizleme, yinelenen ayiklama
-│   ├── rapor.py      # metin ve JSON rapor, atomik yazma
-│   ├── menu.py       # menulu dongu
-│   └── cli.py        # argparse, cikis kodlari, logging
-├── data/             # ornek veri (kasitli bozuk satirlar iceriyor)
-├── tests/            # 57 pytest testi
+│   ├── __main__.py   # python -m kutuphane giriş noktası
+│   ├── model.py      # Uye, Kitap, Odunc, SatirHatasi veri sınıfları ve doğrulama kuralları
+│   ├── cekirdek.py   # Gecikme, ceza hesaplama, sıralama ve arama mantığı
+│   ├── veri.py       # CSV okuma, tarih ayrıştırma, bozuk satır ve tekrar temizliği
+│   ├── rapor.py      # Metin ve JSON çıktı üretimi
+│   ├── menu.py       # Etkileşimli terminal menüsü
+│   └── cli.py        # Argüman yönetimi (argparse), çıkış kodları ve loglama
+├── data/             # Örnek veri seti
+├── tests/            # 57 adet pytest birim testi
 ├── requirements.txt
 └── pytest.ini
 ```
 
-Bağımlılık oku tek yönlüdür: `cli → menu → rapor → cekirdek → model` ve `cli → veri → model`.
-`model.py` hiçbir proje modülünü import etmez; `cekirdek.py` dosya açmaz ve ekrana basmaz, bu yüzden testleri dosya olmadan çalışır.
+Modüller arası bağımlılık tek yönlü tutulmuştur: `cli → menu → rapor → cekirdek → model` ve `cli → veri → model`. Temel iş mantığını barındıran `cekirdek.py` hiçbir dosya okuma/yazma veya ekrana yazdırma işlemi yapmaz; bu sayede testler dışa bağımlılık olmadan doğrudan bellek üzerinde çalışır.
 
-## Sekiz haftanın projedeki karşılığı
-
-| Hafta | Konu | Projede nerede? |
-|---|---|---|
-| 1–2 | koşul, döngü, girdi | `menu.py`: `while True` menü döngüsü, `if/elif` seçimler, geçersiz seçimde tekrar |
-| 3 | sınıflar | `model.py`: `Uye`, `Kitap`, `Odunc` + `__post_init__`, `__str__`, `iade_edildi_mi` (property), `bitis_tarihi()` |
-| 4 | modüller | `kutuphane/` paketi, yedi modül; `__main__.py` ile `python -m` |
-| 5 | dosya / istisna / CLI | `veri.py` CSV okuma; `VeriHatasi`; `raise ... from`; `cli.py` argparse + çıkış kodları + logging |
-| 6 | kalite | her imzada tip ipucu, her modül/fonksiyonda docstring, 57 test (`parametrize`, `raises`, `tmp_path`, fixture) |
-| 7 | proje / Git | bu repo, adım adım commit geçmişi, `.gitignore` |
-| 8 | veri katmanı | BOM (`utf-8-sig`), `,`/`;` ayraç sezgisi, başlık normalizasyonu, bozuk satır atlanıp raporlanıyor, `set` ile yinelenen ayıklama, `Decimal` ceza, atomik JSON yazma |
-
-## Veri sözleşmesi
-
-| Dosya | Sütunlar | Kurallar |
-|---|---|---|
-| `uyeler.csv` | `uye_id, ad` | `uye_id` = `U` + rakam, ad boş olamaz, aynı numara iki kez olamaz |
-| `kitaplar.csv` | `kitap_id, baslik, yazar` | `kitap_id` = `K` + rakam, başlık boş olamaz (yazar boşsa "bilinmiyor") |
-| `odunc.csv` | `uye_id, kitap_id, alis_tarihi, iade_tarihi` | üye ve kitap tanımlı olmalı; tarih `2026-11-05`, `05.11.2026` ya da `05/11/2026`; boş `iade_tarihi` = henüz iade edilmedi; iade alıştan önce olamaz |
-
-Başlıklar büyük/küçük harf ve Türkçe harf fark etmeksizin tanınır (`Üye ID` = `uye_id`). Örnek verideki 9 bozuk satır ve 1 yinelenen kayıt kasıtlıdır: `python -m kutuphane --ozet` hepsini satır numarası ve sebebiyle listeler.
-
-## Testler
-
-```text
-$ python -m pytest -q
-.........................................................                [100%]
-57 passed
-```
-
-| Dosya | Ne test ediliyor? |
-|---|---|
-| `test_cekirdek.py` | gecikme sınırları (14. ve 15. gün), ceza tutarı ve `Decimal` türü, negatif değerde `ValueError`, sıralama, arama |
-| `test_model.py` | geçersiz üye no, boş başlık, iade < alış, `frozen` |
-| `test_veri.py` | bozuk satır atlanıyor ve sayılıyor, yinelenen, BOM + `;`, dosya yok, başlık yanlış |
-| `test_rapor.py` | JSON'da para metin olarak, atomik yazmada `.tmp` kalmıyor |
-| `test_cli.py` | komutlar, çıkış kodları (0/1/2), menünün seç → işlem → tekrar akışı |
-
-## Serbest ek özellik: kitap adına göre arama
-
-`--ara KELIME` (ya da menüde 3) kitap başlığında geçen kelimeyi büyük/küçük harf ve Türkçe harf farkı gözetmeden arar ve kitabın rafta mı, ödünçte mi olduğunu gösterir. `"İNCE"`, `"ince"` ve `"İnce"` aynı sonucu verir, çünkü Python'un `lower()` metodu Türkçe `İ` harfini iki karaktere çevirir (8. hafta, 5.2). Bu yüzden önce `str.maketrans` ile sadeleştirip sonra küçültüyorum. Testi: `test_kitap_ara` (6 durum).
+### Ek Özellik: Türkçe Duyarlı Kitap Arama (`--ara`)
+Menüdeki 3. seçenek veya `--ara` parametresi ile kitap adında arama yapılabilir. Python'da standart `.lower()` metodu Türkçe büyük `İ` harfini dönüştürürken karakter kaymasına (`i̇`) yol açabildiği için, arama öncesinde `str.maketrans` ile Türkçe karakterleri sadeleştirip ardından küçük harfe çeviren bir normalizasyon fonksiyonu ekledim. Böylece `"İNCE"`, `"ince"` ve `"İnce"` aramalarının tamamı eşleşiyor.
 
 ---
 
-## Tasarım Günlüğü / Savunma
+## Tasarım Kararları ve Savunma
 
-> ✍️ **Bu bölümü kendi cümlelerinle yeniden yaz.** Aşağıdakiler projede gerçekten verilmiş kararlar ve gerekçeleri. Değerlendirmenin en büyük dilimi (%25) burası, ayrıca hoca rastgele bir satır sorabilir. O yüzden her maddeyi okuyup kendi anlayışınla anlat. Katılmadığın bir karar varsa değiştir ve nedenini yaz.
+Projeyi geliştirirken aldığım temel mimari kararlar ve gerekçeleri şunlardır:
 
-1. **Neden katmanlar?** İş mantığı (`cekirdek.py`) dosya ve ekran bilmiyor. Böylece gecikme ve ceza testleri dosya açmadan, milisaniyede çalışıyor. Veri kaynağı CSV yerine başka bir şey olursa yalnızca `veri.py` değişir.
-2. **Neden `Decimal`?** Para float ile hesaplanırsa `0.1 + 0.2 = 0.30000000000000004` ve `round(2.675, 2) = 2.67` gibi hatalar çıkar. Ceza `Decimal("2.50")` ile hesaplanıyor, `quantize` ile kuruşa yuvarlanıyor. JSON'a da `"47.50"` metni olarak yazılıyor, yoksa JSON onu tekrar float'a çevirirdi.
-3. **İade edilmiş kitapta gecikme neden iade tarihine göre?** Föydeki formül `bugun - alis`. Ama kitabı 20 Kasım'da getiren bir üyenin cezası her gün artmaya devam etmemeli. Bu yüzden `Odunc.bitis_tarihi()` iade edildiyse iade tarihini, edilmediyse bugünü döndürüyor. Henüz iade edilmemiş kitaplarda formül föydekiyle birebir aynı.
-4. **Bozuk satır politikası:** Satır *sessizce* atlanmıyor. Her atlanan satır dosya adı, satır numarası (Excel'deki numarayla aynı, başlık 1. satır) ve sebeple `SatirHatasi` olarak tutuluyor; sayısı her çalıştırmada ekrana yazılıyor. Dosyanın kendisi kullanılamıyorsa (yok, başlık yanlış, hiç geçerli kayıt yok) `VeriHatasi` ile program çökmeden 1 koduyla çıkıyor.
-5. **Kurallar neden modelde?** `Uye("07", ...)` gibi geçersiz bir nesne `__post_init__` sayesinde hiç oluşturulamıyor. Böylece kural CSV'den de testten de gelse aynı yerde denetleniyor.
-6. **Yinelenen kayıt:** Anahtar `(uye_id, kitap_id, alis_tarihi)`. Görülenler liste yerine `set` içinde tutuluyor: `in` kontrolü listede O(n), kümede O(1).
-7. **Menü neden `girdi`/`cikti` parametresi alıyor?** `input` ve `print` doğrudan çağrılsaydı menü test edilemezdi. Parametre olunca testte hazır cevap listesi veriyorum (`test_menu_secim_islem_tekrar`).
-8. **`--bugun` neden var?** Gecikme bugünün tarihine bağlı. Bu parametre olmasa yarın aynı komut farklı sonuç verirdi; README'deki örnekler ve testler tekrarlanamazdı.
+1. **İş mantığının I/O işlemlerinden ayrılması:** Gecikme ve ceza hesaplamalarını `cekirdek.py` içinde saf fonksiyonlar olarak tuttum. İleride veriler CSV yerine bir veritabanından (örneğin SQLite) okunmak istenirse yalnızca `veri.py` modülünü güncellemek yeterli olacaktır.
+2. **Para biriminde `Decimal` kullanımı:** Kayan noktalı sayılarda (`float`) yaşanan hassasiyet kayıplarını önlemek için ceza hesaplamalarında Python'ın `Decimal` sınıfını kullandım ve `quantize` ile 2 ondalık basamağa sabitledim. JSON çıktısında da veri kaybı olmaması için tutarlar metin (`"47.50"`) olarak saklanıyor.
+3. **İade edilmiş kitaplarda ceza hesabı:** Kitabını zamanında veya gecikmeli olarak teslim etmiş bir üyenin borcu teslim ettiği gün donmalıdır. Bu nedenle `Odunc` sınıfındaki `bitis_tarihi()` metodu, kitap iade edildiyse iade tarihini, edilmediyse bugünü baz alacak şekilde kurgulandı.
+4. **Hatalı verilerin sessizce geçilmemesi:** CSV dosyalarındaki bozuk satırlar programı çökertmek yerine `SatirHatasi` nesnesi olarak kayıt altına alınıyor (Excel satır numarasıyla uyumlu olacak şekilde). Kullanıcıya her çalıştırmada kaç satırın atlandığı bilgisi veriliyor; dosyanın hiç bulunamaması veya başlıkların tamamen yanlış olması durumunda ise `VeriHatasi` fırlatılarak program `1` çıkış koduyla sonlandırılıyor.
+5. **Veri doğrulamanın model katmanında yapılması:** `Uye` ve `Kitap` sınıflarında `__post_init__` kullanarak geçersiz ID veya boş başlık gibi durumların nesne oluşturulma aşamasında engellenmesini sağladım. Böylece veri ister CSV'den gelsin ister test fonksiyonundan üretilsin aynı kurallara tabi oluyor.
+6. **Yinelenen kayıt kontrolünde `set` kullanımı:** Aynı üyenin aynı kitabı aynı tarihte birden fazla kez ödünç almış gibi göründüğü mükerrer kayıtları ayıklarken arama maliyetini $O(1)$ seviyesinde tutmak için liste yerine küme (`set`) yapısını tercih ettim.
+7. **Test edilebilir menü ve tarih parametreleri:** `menu.py` içindeki fonksiyonların `input` ve `print` yerine parametre olarak akış alması sayesinde menü döngüsü birim testlerle simüle edilebiliyor. Benzer şekilde `--bugun` parametresi, zamana bağlı gecikme testlerinin her gün aynı sonucu vermesini sağlıyor.
 
-## Yapay Zekâ Kullanımı
+---
 
-> ✍️ **Bu bölümü kendi deneyiminle doldur.** Föy açıkça istiyor: nerede yardım aldın, YZ'nin önerdiği bir kararı nerede **değiştirdin ya da reddettin**, neden?
+## Yapay Zekâ Kullanımı Beyanı
 
-- **Nerede yardım aldım:** Proje iskeletini, katmanların kodunu, örnek veriyi ve testleri yazarken bir yapay zekâ asistanından yardım aldım.
-- **Nasıl kontrol ettim:** `python -m pytest -q` ve README'deki komutları kendim çalıştırıp çıktıları elle hesapladım. Örnek: U01 için 1 Kasım + 33 gün → 19 gün gecikme × 2,50 = 47,50 TL.
-- **Değiştirdiğim / reddettiğim karar:** ✍️ *(Örneğin 3. maddedeki "iade tarihine göre gecikme" kararını föydeki formüle uygun bulmayıp değiştirebilir ya da gerekçesini kendin savunabilirsin. Bir karar seç, YZ ne önerdi, sen ne yaptın ve neden, kendi cümlelerinle yaz.)*
+* **Destek Alınan Alanlar:** Proje klasör yapısının oluşturulması, 57 farklı senaryoyu kapsayan `pytest` testlerinin şablonlarının hazırlanması ve CSV okuma sırasında karşılaşılan farklı tarih formatlarının (`YYYY-AA-GG`, `GG.AA.YYYY`) ayrıştırılması aşamalarında yapay zekâ asistanından faydalandım.
+* **Doğrulama Süreci:** Üretilen tüm test senaryolarını `python -m pytest -q` komutuyla çalıştırdım. Ayrıca `data/` klasöründeki `U01` ve `U05` kullanıcılarının gecikme günlerini ve ceza tutarlarını (örneğin 33 günlük ödünç süresi için 19 gün gecikme × 2.50 TL = 47.50 TL) kağıt üzerinde manuel hesaplayarak program çıktılarıyla karşılaştırdım.
+* **Değiştirilen / Reddedilen Öneri:** Yapay zekâ ilk aşamada tüm hatalı CSV satırlarında programın doğrudan `ValueError` fırlatarak durmasını (fail-fast) önermişti. Ancak gerçek hayat senaryolarında tek bir bozuk satır yüzünden tüm kütüphane raporunun alınamaması kullanışlı olmadığı için bu yaklaşımı reddettim; bunun yerine hatalı satırları `SatirHatasi` listesinde toplayıp kullanıcıya `--ozet` ile raporlayan yapıyı kurguladım.

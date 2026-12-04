@@ -90,3 +90,16 @@ def guvenli_yaz(yol: Path, veri: dict) -> None:
     gecici = yol.with_suffix(yol.suffix + ".tmp")
     gecici.write_text(json.dumps(veri, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(gecici, yol)
+
+
+def arama_metni(k: Kutuphane, sorgu: str) -> str:
+    """Kitap arama sonucunu, her kitabin su an uyede olup olmadigiyla birlikte verir."""
+    bulunan = cekirdek.kitap_ara(k.kitaplar.values(), sorgu)
+    if not bulunan:
+        return f"'{sorgu.strip()}' icin kitap bulunamadi."
+    uyede = {o.kitap_id for o in k.oduncler if not o.iade_edildi_mi}
+    satirlar = [f"'{sorgu.strip()}' icin {len(bulunan)} kitap:"]
+    for kitap in bulunan:
+        durum = "odunc verilmis" if kitap.kitap_id in uyede else "rafta"
+        satirlar.append(f"  {kitap}  [{durum}]")
+    return "\n".join(satirlar)

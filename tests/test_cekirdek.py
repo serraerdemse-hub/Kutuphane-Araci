@@ -8,10 +8,11 @@ from kutuphane.cekirdek import (
     ceza_hesapla,
     gecikenler,
     gecikme_gunu,
+    kitap_ara,
     toplam_ceza,
     uye_cezasi,
 )
-from kutuphane.model import Odunc
+from kutuphane.model import Kitap, Odunc
 
 BUGUN = date(2026, 12, 4)
 
@@ -71,3 +72,23 @@ def test_uye_ve_toplam_ceza() -> None:
     assert uye_cezasi(oduncler, "U01", BUGUN) == Decimal("60.00")
     assert uye_cezasi(oduncler, "U99", BUGUN) == Decimal("0.00")
     assert toplam_ceza(oduncler, BUGUN) == Decimal("65.00")
+
+
+# ------------------------------------------------ serbest ek: kitap arama
+KITAPLAR = [Kitap("K001", "İnce Memed", "Yaşar Kemal"),
+            Kitap("K002", "Kürk Mantolu Madonna", "Sabahattin Ali"),
+            Kitap("K003", "Saatleri Ayarlama Enstitüsü", "Tanpınar")]
+
+
+@pytest.mark.parametrize(
+    "sorgu, beklenen",
+    [("ince", ["K001"]), ("İNCE", ["K001"]), ("kurk", ["K002"]),
+     ("  ENSTİTÜSÜ ", ["K003"]), ("a", ["K002", "K003"]), ("python", [])],
+)
+def test_kitap_ara(sorgu: str, beklenen: list[str]) -> None:
+    assert [k.kitap_id for k in kitap_ara(KITAPLAR, sorgu)] == beklenen
+
+
+def test_bos_arama_hata_verir() -> None:
+    with pytest.raises(ValueError, match="bos"):
+        kitap_ara(KITAPLAR, "   ")

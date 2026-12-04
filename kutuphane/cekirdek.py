@@ -8,11 +8,13 @@ from collections.abc import Iterable
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from kutuphane.model import Odunc
+from kutuphane.model import Kitap, Odunc
 
 GUN_LIMITI = 14
 GUNLUK_CEZA = Decimal("2.50")
 KURUS = Decimal("0.01")
+# lower() Turkceyi bilmez ("İ".lower() iki karakter olur): once sadelestir, sonra kucult
+_SADE = str.maketrans("ÇĞİIÖŞÜçğıöşü", "cgiiosucgiosu")
 
 
 def gecikme_gunu(alis: date, bitis: date, limit: int = GUN_LIMITI) -> int:
@@ -57,3 +59,16 @@ def uye_cezasi(oduncler: Iterable[Odunc], uye_id: str, bugun: date) -> Decimal:
 def toplam_ceza(oduncler: Iterable[Odunc], bugun: date) -> Decimal:
     """Butun kutuphanenin toplam ceza alacagi."""
     return sum((odunc_cezasi(o, bugun) for o in oduncler), Decimal("0.00"))
+
+
+def sadelestir(metin: str) -> str:
+    """Karsilastirma icin sade bicim: '  İNCE  Memed ' -> 'ince memed'."""
+    return " ".join(metin.translate(_SADE).lower().split())
+
+
+def kitap_ara(kitaplar: Iterable[Kitap], sorgu: str) -> list[Kitap]:
+    """Basliginda sorgu gecen kitaplari dondurur (buyuk/kucuk ve Turkce harf duyarsiz)."""
+    aranan = sadelestir(sorgu)
+    if not aranan:
+        raise ValueError("arama metni bos olamaz")
+    return [k for k in kitaplar if aranan in sadelestir(k.baslik)]

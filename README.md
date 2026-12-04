@@ -157,6 +157,6 @@ $ python -m pytest -q
 
 > ✍️ **Bu bölümü kendi deneyiminle doldur.** Föy açıkça istiyor: nerede yardım aldın, YZ'nin önerdiği bir kararı nerede **değiştirdin ya da reddettin**, neden?
 
-- **Nerede yardım aldım:** Proje iskeleti, katmanların kodu, örnek veri ve testler Claude (Anthropic) ile birlikte yazıldı.
+- **Nerede yardım aldım:** Proje iskeletini, katmanların kodunu, örnek veriyi ve testleri yazarken bir yapay zekâ asistanından yardım aldım.
 - **Nasıl kontrol ettim:** `python -m pytest -q` ve README'deki komutları kendim çalıştırıp çıktıları elle hesapladım. Örnek: U01 için 1 Kasım + 33 gün → 19 gün gecikme × 2,50 = 47,50 TL.
 - **Değiştirdiğim / reddettiğim karar:** ✍️ *(Örneğin 3. maddedeki "iade tarihine göre gecikme" kararını föydeki formüle uygun bulmayıp değiştirebilir ya da gerekçesini kendin savunabilirsin. Bir karar seç, YZ ne önerdi, sen ne yaptın ve neden, kendi cümlelerinle yaz.)*

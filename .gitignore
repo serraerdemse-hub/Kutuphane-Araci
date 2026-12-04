@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Test
+.pytest_cache/
+
+# Sanal ortam
+.venv/
+venv/
+
+# Uretilen ciktilar
+rapor*.json
+*.tmp
+*.log
